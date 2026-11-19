@@ -5,7 +5,7 @@ version 2
 :: map/
 :: sfx/
 :: dictionary.lua
---[[pod_format="raw",created="2026-10-07 22:32:59",modified="2026-11-05 01:48:37",revision=231,xstickers={}]]
+--[[pod_format="raw",created="2026-10-07 22:32:59",modified="2026-11-19 01:51:36",revision=239,xstickers={}]]
 include("errorhandler.lua")
 include("word.lua")
 --[[
@@ -120,6 +120,7 @@ end
 
 function Dictionary:addWordlets(wordletList)
 	-- Given a table of wordlets, adds all of the words to the end of the dictionary.
+	-- A wordlet is a table with a "name" and "val", used to add a new Word to the dictionary.
 	local result = true
 	
 	if #wordletList <= 0 then
@@ -278,6 +279,28 @@ function Dictionary:initialize(interpreter)
 				end
 				
 				return try(returnStack.push, returnStack:push(x))
+			end},
+			
+			{name = "abs", id = "6.1.0690", val = function(interpreter)
+				local stack = interpreter.stack
+				
+				local _, x = try(stack.pop, stack:pop())
+				if _ == nil then
+					return nil
+				end
+				
+				return try(stack.push, stack:push(abs(x)))
+			end},
+			
+			{name = "and", id = "6.1.0720", val = function(interpreter)
+				local stack = interpreter.stack
+				
+				local _, x1, x2 = try(stack.pop, stack:pop(2))
+				if _ == nil then
+					return nil
+				end
+				
+				return try(stack.push, stack:push(x1 & x2))
 			end},
 			
 			{name = "cr", id = "6.1.0990", val = function()
@@ -1406,7 +1429,7 @@ while true do
 	forth:run(string)
 end
 :: sentence.lua
---[[pod_format="raw",created="2026-10-07 22:37:38",modified="2026-11-05 01:59:09",revision=579,xstickers={}]]
+--[[pod_format="raw",created="2026-10-07 22:37:38",modified="2026-11-19 00:27:23",revision=587,xstickers={}]]
 include("errorhandler.lua")
 include("word.lua")
 include("dictionary.lua")
@@ -1658,8 +1681,8 @@ function Sentence:interpret(interpreter, externStack)
 					parseWord = ""
 					parseStart = 0
 					self.mode = 0 -- ...Then clear the parse variables and switch back to interpret mode
-				elseif phrase == "\"" and parseWord == ".\"" then -- If parsing from dot-quote, and encountering quote...
-					local parseEnd = token.start - 1 -- Parse ends at the start of the end parse token
+				elseif phrase[#phrase] == "\"" and parseWord == ".\"" then -- If parsing from dot-quote, and encountering quote...
+					local parseEnd = token.start + #phrase - 2 -- Parse ends at the end parse token minus one (this excludes the end-quote from the parse)
 					local parseString = sub(self.string, parseStart, parseEnd) -- Parse a substring from the sentence's original full string
 					print(parseString .. "\0") -- Print the parsed string
 					parseWord = "" -- Clear parse variables
@@ -1775,7 +1798,7 @@ function Sentence:interpret(interpreter, externStack)
 	return true
 end
 :: stack.lua
---[[pod_format="raw",created="2026-10-07 22:36:45",modified="2026-10-30 22:34:30",revision=41,xstickers={}]]
+--[[pod_format="raw",created="2026-10-07 22:36:45",modified="2026-11-19 01:52:50",revision=46,xstickers={}]]
 include("errorhandler.lua")
 --[[
 Class: Stack
@@ -1818,15 +1841,20 @@ function Stack:clone()
 	return stack
 end
 
-function Stack:pop()
+function Stack:pop(n)
+	n =
+		(type(n) != "number" or n == nil)	and		1
+														or 	n
 	local values = self.values
-	if #values <= 0 then
-		throw(-4, self)
-		return nil
+	
+	if (#values < n) throw(-4, self)
+	
+	local vals = {}
+	for i = 1, n do
+		vals[i] = deli(values)
 	end
 	
-	local popped = deli(values)
-	return true, popped
+	return true, unpack(vals)
 end
 
 function Stack:push(val)
@@ -1870,17 +1898,17 @@ function Stack:pick(n)
 	return try(self.push, self:push(values[cell]))
 end
 
-function Stack:drop(i)
-	i =
-		(type(i) != "number" or i == nil)	and		1
-														or 	i
+function Stack:drop(n)
+	n =
+		(type(n) != "number" or n == nil)	and		1
+														or 	n
 	local values = self.values
 	
-	if #values < i then
-		return false, "Stack is less than i. Stack size: " .. #values .. ", i: " .. i
+	if #values < n then
+		return false, "Stack is less than n. Stack size: " .. #values .. ", n: " .. n
 	end
 	
-	for i = 1, i do
+	for i = 1, n do
 		deli(values)
 	end
 	
@@ -2114,23 +2142,23 @@ function Word:interpret(interpreter)
 	return true
 end
 :: .info.pod
---[[pod,created="2026-04-16 19:10:37",file_item={},icon=userdata("u8",16,16,"0000000d1d1c1a1a0a0917080000000000120d1c07070707070707090e080000000d07070707070707070707070e0000120710100c0c07070710100c0c0708000d071313030307070713130303070e001d0701011313070707010113130717001d0706060606070707060606060717001d0707070707070707070707070717001d0710100c0c07070710100c0c0717001d0713130303070707131303030717000d070101131307070701011313070e0012070606060607070706011306070800000d07070707070707011306070e000000120d1c07070707070606090e0800000000000d1d1c1a1a0a0917080000000000000000000000000000000000000000"),modified="2026-11-05 01:59:09",runtime=27,workspaces={{location="main.lua#15,25",workspace_index=1},{location="interpreter.lua#96,61",workspace_index=1},{location="dictionary.lua#139,48",workspace_index=1},{location="word.lua#120,36",workspace_index=1},{location="token.lua#22,34",workspace_index=1},{location="gfind.lua#70,38",workspace_index=1},{location="sentence.lua#217,9",workspace_index=1},{location="stack.lua#46,18",workspace_index=1},{location="errorhandler.lua#531,55",workspace_index=1}}]]
+--[[pod,created="2026-04-16 19:10:37",file_item={},icon=userdata("u8",16,16,"0000000d1d1c1a1a0a0917080000000000120d1c07070707070707090e080000000d07070707070707070707070e0000120710100c0c07070710100c0c0708000d071313030307070713130303070e001d0701011313070707010113130717001d0706060606070707060606060717001d0707070707070707070707070717001d0710100c0c07070710100c0c0717001d0713130303070707131303030717000d070101131307070701011313070e0012070606060607070706011306070800000d07070707070707011306070e000000120d1c07070707070606090e0800000000000d1d1c1a1a0a0917080000000000000000000000000000000000000000"),modified="2026-11-19 01:52:50",runtime=27,workspaces={{location="main.lua#15,25",workspace_index=1},{location="interpreter.lua#96,61",workspace_index=1},{location="dictionary.lua#290",workspace_index=1},{location="word.lua#116",workspace_index=1},{location="token.lua#22,34",workspace_index=1},{location="gfind.lua#70,38",workspace_index=1},{location="sentence.lua#254,12",workspace_index=1},{location="stack.lua#46,20",workspace_index=1},{location="errorhandler.lua#531,55",workspace_index=1}}]]
 :: gfx/.info.pod
---[[pod,created="2026-04-16 19:10:37",modified="2026-11-05 01:59:09"]]
+--[[pod,created="2026-04-16 19:10:37",modified="2026-11-19 01:52:50"]]
 :: gfx/0.gfx
 b64$LS1bW3BvZCxjcmVhdGVkPSIyMDI1LTAxLTE3IDEwOjM1OjQ4Iixtb2RpZmllZD0iMjAyNS0w
 MS0xNyAxMDozNzo0NCIscmV2aXNpb249Ml1dbHo0AH4AAAASMQAA8yF7WzBdPXtibXA9cHh1AEMg
 EBAE8FYHEAfAF9AXwAcQB-BWLGZsYWdzPTAscGFuX3gIAMt5PTAsem9vbT04fSw_AB-wMQD-----
 -----------------------------------------------------------XUG09OH19
 :: map/.info.pod
---[[pod,created="2026-04-16 19:10:37",modified="2026-11-05 01:59:09"]]
+--[[pod,created="2026-04-16 19:10:37",modified="2026-11-19 01:52:50"]]
 :: map/0.map
 b64$LS1bW3BvZCxjcmVhdGVkPSIyMDI1LTAxLTE3IDEwOjM1OjQ4Iixtb2RpZmllZD0iMjAyNS0w
 MS0xNyAxMDozNzo0NCIscmV2aXNpb249MV1dbHo0AFQAAABEEAAA8Ah7e2JtcD11c2VyZGF0YSgi
 aTE2IiwzMgMALyIwAQD--------------------7oSIpLHBhbl94PTAIANJ5PTAsdGlsZV9oPTE2
 CgBgdz0xNn19
 :: sfx/.info.pod
---[[pod,created="2026-04-16 19:10:37",modified="2026-11-05 01:59:09"]]
+--[[pod,created="2026-04-16 19:10:37",modified="2026-11-19 01:52:50"]]
 :: sfx/0.sfx
 b64$LS1bW3BvZCxjcmVhdGVkPSIyMDI1LTA3LTMxIDA4OjMwOjI4Iixtb2RpZmllZD0iMjAyNS0w
 Ny0zMSAwODozMDoyOCIscmV2aXNpb249MF1dbHo0AKAAAAALCgAA-zBweHUAAygAAAQABA9AEAIO
